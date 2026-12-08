@@ -1,0 +1,47 @@
+name: route1-unsigned-ipa
+
+# Builds an unsigned .ipa for testing Route 1 (code-sign test) from a branch.
+# Adapted from .github/workflows/build.yml: same macOS runner, same xcodebuild
+# script, but no signing identity, no certificate, no release job.
+
+on:
+  push:
+    branches:
+      - route1-codesign-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: show xcode version
+        run: xcodebuild -version
+
+      - name: install ldid and xcpretty
+        run: |
+          brew install ldid
+          gem install xcpretty
+
+      - name: build unsigned ipa
+        run: |
+          chmod +x scripts/build_ipa.sh
+          ./scripts/build_ipa.sh
+
+      - name: upload unsigned ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: lara-route1-unsigned-ipa
+          path: build/lara.ipa
+          if-no-files-found: error
