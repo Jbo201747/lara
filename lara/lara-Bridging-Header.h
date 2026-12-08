@@ -21,6 +21,10 @@
 #import "ota.h"
 #import "screentime.h"
 
+/* Route 1 code-sign test (see PLAN.md) */
+int route1_codesign_test(void);
+const char *route1_last_result(void);
+
 #import <zlib.h>
 
 long findcachedataoff(const char *mgkey);

@@ -59,6 +59,11 @@ struct TweaksView: View {
                         .disabled(!mgr.sbxready)
                     NavigationLink("Custom Overwrite", destination: CustomView(mgr: mgr))
                         .disabled(!mgr.vfsready)
+                    Button("Code-sign test (Route 1)") {
+                        let rc = route1_codesign_test()
+                        globallogger.log("(route1) status \(rc): \(String(cString: route1_last_result()))")
+                    }
+                    .disabled(!mgr.sbxready)
                     NavigationLink("OTA Updates", destination: OTAView(mgr: mgr))
                     NavigationLink("Screen Time", destination: ScreenTimeView(mgr: mgr))
                 }
