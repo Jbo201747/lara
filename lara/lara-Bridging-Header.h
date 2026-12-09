@@ -64,5 +64,9 @@ const char *uat_last_result(void);
 /* UAT Dekker-lock test, v4 (see PLAN.md section 30) */
 int uat_stress_test(int seconds);
 int uat_dump(void);
-int uat_selftest(uint64_t pmap);
+const char *uat_last_result(void);
+
+/* UAT Dekker-lock test, v6: marker detector, see PLAN.md section 33 */
+int uat_stress_test(int seconds);
+int uat_dump(void);
 const char *uat_last_result(void);
