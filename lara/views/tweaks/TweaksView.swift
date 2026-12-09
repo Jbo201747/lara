@@ -65,13 +65,22 @@ struct TweaksView: View {
                     }
                     .disabled(!mgr.sbxready)
                     Button("UAT stress test") {
-                        let rc = uat_stress_test(60)
-                        globallogger.log("(uat) stress status \(rc): \(String(cString: uat_last_result()))")
+                        // off the main thread so the app stays usable for the whole run
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let rc = uat_stress_test(60)
+                            DispatchQueue.main.async {
+                                globallogger.log("(uat) stress status \(rc): \(String(cString: uat_last_result()))")
+                            }
+                        }
                     }
                     .disabled(!mgr.sbxready)
                     Button("UAT dump") {
-                        let rc = uat_dump()
-                        globallogger.log("(uat) dump status \(rc): \(String(cString: uat_last_result()))")
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let rc = uat_dump()
+                            DispatchQueue.main.async {
+                                globallogger.log("(uat) dump status \(rc): \(String(cString: uat_last_result()))")
+                            }
+                        }
                     }
                     .disabled(!mgr.sbxready)
                     NavigationLink("OTA Updates", destination: OTAView(mgr: mgr))
