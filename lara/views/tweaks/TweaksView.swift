@@ -67,7 +67,7 @@ struct TweaksView: View {
                     Button("UAT stress test") {
                         // off the main thread so the app stays usable; one short line to the screen
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let rc = uat_stress_test(60)
+                            let rc = uat_stress_test(180)
                             DispatchQueue.main.async {
                                 globallogger.log("(uat) status \(rc): \(String(cString: uat_last_summary()))")
                             }
