@@ -55,3 +55,8 @@ NS_ASSUME_NONNULL_END
 /* UAT Dekker-lock test (see PLAN.md section 20) */
 int uat_stress_test(int seconds);
 const char *uat_last_result(void);
+
+/* UAT Dekker-lock test, v2 (see PLAN.md section 26) */
+int uat_stress_test(int seconds);
+int uat_dump(void);
+const char *uat_last_result(void);
