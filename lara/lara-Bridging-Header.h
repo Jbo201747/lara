@@ -70,3 +70,8 @@ const char *uat_last_result(void);
 int uat_stress_test(int seconds);
 int uat_dump(void);
 const char *uat_last_result(void);
+/* UAT Dekker-lock test, v7: marker detector, one summary line for the screen */
+int uat_stress_test(int seconds);
+int uat_dump(void);
+const char *uat_last_result(void);
+const char *uat_last_summary(void);
