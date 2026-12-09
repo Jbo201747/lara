@@ -65,15 +65,14 @@ struct TweaksView: View {
                     }
                     .disabled(!mgr.sbxready)
                     Button("UAT stress test") {
-                        // off the main thread so the app stays usable for the whole run
+                        // off the main thread so the app stays usable; one short line to the screen
                         DispatchQueue.global(qos: .userInitiated).async {
                             let rc = uat_stress_test(60)
                             DispatchQueue.main.async {
-                                globallogger.log("(uat) stress status \(rc): \(String(cString: uat_last_result()))")
+                                globallogger.log("(uat) status \(rc): \(String(cString: uat_last_summary()))")
                             }
                         }
                     }
-                    .disabled(!mgr.sbxready)
                     Button("UAT dump") {
                         DispatchQueue.global(qos: .userInitiated).async {
                             let rc = uat_dump()
