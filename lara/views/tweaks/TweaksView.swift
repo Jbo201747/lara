@@ -64,6 +64,11 @@ struct TweaksView: View {
                         globallogger.log("(route1) status \(rc): \(String(cString: route1_last_result()))")
                     }
                     .disabled(!mgr.sbxready)
+                    Button("UAT stress test") {
+                        let rc = uat_stress_test(60)
+                        globallogger.log("(uat) status \(rc): \(String(cString: uat_last_result()))")
+                    }
+                    .disabled(!mgr.sbxready)
                     NavigationLink("OTA Updates", destination: OTAView(mgr: mgr))
                     NavigationLink("Screen Time", destination: ScreenTimeView(mgr: mgr))
                 }
