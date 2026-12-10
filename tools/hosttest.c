@@ -6,8 +6,11 @@
 //  the same header lara/kexploit/utils.m includes, so a bad write here is a bad write on
 //  the phone.
 //
-//    hosttest [seconds]     run the churn for N seconds (default 5), exit 2 on a problem
-//    hosttest --inject      write into memory that was unmapped, like v8 did; must fail
+//    hosttest [seconds]   run the churn for N seconds (default 5), exit 2 on a problem
+//    hosttest --fake      control, then one round with a fake allocator that hands back
+//                         a page holding an old tag; the run must report exactly one hit
+//                         and the control must pass
+//    hosttest --inject    write into memory that was unmapped, like v8 did; must fail
 //
 
 #include <pthread.h>
@@ -46,6 +49,30 @@ static void *worker(void *arg)
     return NULL;
 }
 
+typedef struct {
+    int armed;   /* when set, a tag block comes back holding an old tag */
+} fake_state;
+
+// A fake allocator: real memory, but a tag-sized block is handed back un-zeroed.
+static void *fake_map(void *ctx, size_t len)
+{
+    fake_state *f = (fake_state *)ctx;
+    unsigned char *p = mmap(NULL, len, PROT_READ | PROT_WRITE,
+                            MAP_PRIVATE | MAP_ANON, -1, 0);
+
+    if (p != MAP_FAILED && f && f->armed && len == (size_t)UAT_BLOCK_BYTES) {
+        uint64_t stale = uat_marker(0xD1, 1, 0);
+        memcpy(p, &stale, sizeof(stale));
+    }
+    return p;
+}
+
+static int fake_unmap(void *ctx, void *p, size_t len)
+{
+    (void)ctx;
+    return munmap(p, len);
+}
+
 // The v8 fault, on purpose: map two slots, give the second one back, then write into it.
 static int inject_bad_write(void)
 {
@@ -63,16 +90,74 @@ static int inject_bad_write(void)
     return 0;
 }
 
+static void print_final(unsigned long rounds, int threads, int seconds, const char *control)
+{
+    if (g_core.hits || g_core.changed) {
+        printf("MARKER HIT: %lu hits, %lu changed pages after %lu rounds, threads=%d, %d s, control=%s\n",
+               g_core.hits, g_core.changed, rounds, threads, seconds, control);
+    } else {
+        printf("NO MARKER HIT: %lu rounds, %d threads, %d s, 0 hits, 0 changed, control=%s\n",
+               rounds, threads, seconds, control);
+    }
+}
+
+// Fake allocator proof: the control must pass, then one round must report one hit.
+static int fake_run(void)
+{
+    fake_state f = { 0 };
+    int rc;
+
+    memset(&g_core, 0, sizeof(g_core));
+    g_core.log = host_log;
+    g_core.map = fake_map;
+    g_core.unmap = fake_unmap;
+    g_core.map_ctx = &f;
+
+    printf("hosttest: fake allocator, control first, then one round\n");
+    rc = uat_core_control(&g_core);
+    if (rc != 1) {
+        printf("hosttest: FAIL - control did not pass (rc=%d)\n", rc);
+        return 2;
+    }
+    printf("hosttest: control=ok\n");
+
+    f.armed = 1;
+    uat_core_round(&g_core, 0, 1);
+    f.armed = 0;
+
+    printf("hosttest: one round done: rounds=%lu hits=%lu changed=%lu err=%lu\n",
+           g_core.c[0].rounds, g_core.hits, g_core.changed, g_core.c[0].err);
+    print_final(g_core.c[0].rounds, 1, 0, g_core.control_ok ? "ok" : "fail");
+
+    if (!g_core.control_ok) {
+        printf("hosttest: FAIL - no control\n");
+        return 2;
+    }
+    if (g_core.hits != 1) {
+        printf("hosttest: FAIL - expected exactly 1 hit from the fake page, got %lu\n", g_core.hits);
+        return 2;
+    }
+    if (g_core.changed) {
+        printf("hosttest: FAIL - the fake page changed a tag we wrote\n");
+        return 2;
+    }
+    printf("hosttest: PASS - detector said yes exactly once, control=ok\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     pthread_t th[HOST_THREADS];
     unsigned long rounds = 0, pages = 0, err = 0;
     int seconds = 5;
-    int t;
+    int t, rc;
 
     if (argc > 1 && strcmp(argv[1], "--inject") == 0) {
         if (inject_bad_write() == 0) return 2;   /* a pass here is a failure */
         return 0;                                /* never reached when ASan works */
+    }
+    if (argc > 1 && strcmp(argv[1], "--fake") == 0) {
+        return fake_run();
     }
     if (argc > 1) seconds = atoi(argv[1]);
     if (seconds <= 0) seconds = 5;
@@ -81,6 +166,13 @@ int main(int argc, char **argv)
     g_core.log = host_log;
 
     printf("hosttest: %d threads, %d s, 16k tags, 4x2MB churn\n", HOST_THREADS, seconds);
+    printf("hosttest: control first\n");
+    rc = uat_core_control(&g_core);
+    if (rc != 1) {
+        printf("hosttest: FAIL - control did not pass (rc=%d); not starting\n", rc);
+        return 2;
+    }
+
     for (int i = 0; i < HOST_THREADS; i++) {
         if (pthread_create(&th[i], NULL, worker, (void *)(long)i) != 0) {
             printf("hosttest: pthread_create failed for thread %d\n", i);
@@ -103,7 +195,12 @@ int main(int argc, char **argv)
 
     printf("hosttest: total rounds=%lu pages=%lu err=%lu hits=%lu changed=%lu\n",
            rounds, pages, err, g_core.hits, g_core.changed);
+    print_final(rounds, HOST_THREADS, seconds, g_core.control_ok ? "ok" : "fail");
 
+    if (!g_core.control_ok) {
+        printf("hosttest: FAIL - no control\n");
+        return 2;
+    }
     if (g_core.hits || g_core.changed) {
         printf("hosttest: FAIL - a tag came back or a page changed on the PC\n");
         return 2;

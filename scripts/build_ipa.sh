@@ -41,7 +41,10 @@ ldid -SConfig/lara.entitlements "$PWD/build/Payload/lara.app/lara"
 # must not reach the phone, so fail here instead of after a round trip.
 BIN="$PWD/build/Payload/lara.app/lara"
 need=(
-  "uat stress run v10 tap"
+  "uat stress run v11 tap"
+  "CONTROL HIT ok"
+  "CONTROL FAIL: detector blind"
+  "control=ok"
   "UAT stress test"
   "UAT dump"
   "Code-sign test (Route 1)"
