@@ -41,7 +41,8 @@ cp -R "$APP_PATH" "$PWD/build/Payload/"
 # GPU/UAT probe helper: a standalone executable in the app bundle.  iOS blocks
 # fork() and posix_spawn() of the app binary itself for app processes, so the
 # probe spawns this helper instead and lets it exit while the GPU is running.
-HELPER_OUT="$PWD/build/Payload/lara.app/gpuworker"
+mkdir -p "$PWD/build/Payload/lara.app/Frameworks"
+HELPER_OUT="$PWD/build/Payload/lara.app/Frameworks/gpuworker"
 xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -fobjc-arc -fmodules \
   -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
   -framework Foundation -framework Metal \
