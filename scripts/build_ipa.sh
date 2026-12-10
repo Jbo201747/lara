@@ -36,6 +36,24 @@ if ! command -v ldid >/dev/null 2>&1; then
   exit 1
 fi
 ldid -SConfig/lara.entitlements "$PWD/build/Payload/lara.app/lara"
+
+# Self-check: the UAT test must be wired into this binary. A build that was never wired up
+# must not reach the phone, so fail here instead of after a round trip.
+BIN="$PWD/build/Payload/lara.app/lara"
+need=(
+  "uat stress run v10 tap"
+  "UAT stress test"
+  "UAT dump"
+  "Code-sign test (Route 1)"
+)
+for s in "${need[@]}"; do
+  if ! LC_ALL=C grep -aqF "$s" "$BIN"; then
+    echo "ERROR: '$s' is not in the built binary; the tap is not wired up" >&2
+    exit 1
+  fi
+done
+echo "self-check: UAT tap strings present in the binary"
+
 (cd "$PWD/build" && /usr/bin/zip -qry lara.ipa Payload)
 
 echo

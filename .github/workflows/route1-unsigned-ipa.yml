@@ -34,6 +34,11 @@ jobs:
           brew install ldid
           gem install xcpretty
 
+      - name: host test (asan + ubsan)
+        run: |
+          chmod +x tools/hosttest.sh
+          ./tools/hosttest.sh 5
+
       - name: build unsigned ipa
         run: |
           chmod +x scripts/build_ipa.sh
