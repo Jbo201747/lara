@@ -87,6 +87,8 @@ int uat_is_running(void);
 /* GPU/UAT probe v13: AGX + Metal + UAT context task-death race */
 int gpu_uat_probe(int seconds);
 int gpu_uat_worker_main(int fd);
+int gpu_uat_worker_run(void);
+int gpu_maybe_run_helper(void);
 const char *gpu_uat_progress(void);
 const char *gpu_uat_last_summary(void);
 int gpu_uat_is_running(void);

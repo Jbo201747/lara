@@ -27,6 +27,12 @@ struct lara: App {
     @State private var selectedtab: taboptions = .applying
     
     init() {
+        // GPU/UAT helper mode: the second LARA bundle checks for the go file,
+        // submits the GPU kernel, writes the ready file, and exits here.
+        if gpu_maybe_run_helper() != 0 {
+            exit(0)
+        }
+
         // GPU/UAT probe v13 child mode: the parent spawns this same executable
         // with --gpu-fd=N, the child submits a long GPU kernel and reports on
         // fd N.  It never builds the UI.
@@ -120,6 +126,12 @@ struct lara: App {
             .onChange(of: mgr.sbxready) { ready in
                 if ready {
                     iconthememgr.startPendingFixupIfPossible()
+                }
+            }
+            .onOpenURL { url in
+                if url.scheme == "laragpu" {
+                    gpu_uat_worker_run()
+                    exit(0)
                 }
             }
         }
