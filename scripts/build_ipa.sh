@@ -38,6 +38,20 @@ rm -rf "$PWD/build/Payload"
 mkdir -p "$PWD/build/Payload"
 cp -R "$APP_PATH" "$PWD/build/Payload/"
 
+# GPU/UAT probe helper: a standalone executable in the app bundle.  iOS blocks
+# fork() and posix_spawn() of the app binary itself for app processes, so the
+# probe spawns this helper instead and lets it exit while the GPU is running.
+HELPER_OUT="$PWD/build/Payload/lara.app/gpuworker"
+xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -fobjc-arc -fmodules \
+  -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+  -framework Foundation -framework Metal \
+  -o "$HELPER_OUT" "$PWD/scripts/gpuworker.m"
+if [ ! -x "$HELPER_OUT" ]; then
+  echo "ERROR: gpuworker helper was not built" >&2
+  exit 1
+fi
+ldid -SConfig/lara.entitlements "$HELPER_OUT"
+
 plutil -replace UIFileSharingEnabled -bool YES "$PWD/build/Payload/lara.app/Info.plist"
 
 if ! command -v ldid >/dev/null 2>&1; then
