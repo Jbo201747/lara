@@ -50,18 +50,11 @@ ldid -SConfig/lara.entitlements "$PWD/build/Payload/lara.app/lara"
 # must not reach the phone, so fail here instead of after a round trip.
 BIN="$PWD/build/Payload/lara.app/lara"
 need=(
-  "uat stress run v12 tap"
-  "CONTROL HIT ok"
-  "CONTROL FAIL: detector blind"
-  "control=ok"
-  "run started: %d s, %d threads"
-  "gap: heartbeat took %.1f s"
-  "PAUSED: the app lost time, so this run is not a result"
-  "UAT stress test"
-  "UAT dump"
   "Code-sign test (Route 1)"
   "GPU/UAT probe v13"
   "control fill: rc="
+  "control spin: rc="
+  "race: starting"
   "HIT round="
 )
 for s in "${need[@]}"; do
