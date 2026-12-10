@@ -7,6 +7,7 @@ mkdir -p build
 echo "Build Started!"
 echo
 
+set +e
 xcodebuild \
   -project lara.xcodeproj \
   -scheme lara \
@@ -17,8 +18,16 @@ xcodebuild \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGN_ENTITLEMENTS="Config/lara.entitlements" \
+  OTHER_LDFLAGS='$(inherited) -framework Metal' \
   archive \
-  -archivePath "$PWD/build/lara.xcarchive" 2>&1 | xcpretty
+  -archivePath "$PWD/build/lara.xcarchive" > "$PWD/build/xcodebuild.log" 2>&1
+XCODE_RC=$?
+set -e
+if [ $XCODE_RC -ne 0 ]; then
+  echo "xcodebuild failed ($XCODE_RC); last 300 lines:"
+  tail -n 300 "$PWD/build/xcodebuild.log"
+  exit $XCODE_RC
+fi
 
 APP_PATH="$PWD/build/lara.xcarchive/Products/Applications/lara.app"
 if [ ! -d "$APP_PATH" ]; then
