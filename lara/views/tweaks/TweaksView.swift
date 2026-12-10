@@ -6,10 +6,19 @@
 //
 
 import SwiftUI
+import UIKit
+
+// Holds the background-time request for the UAT run. A class, so the closures below share
+// one object instead of a captured var.
+private final class UatBackgroundTask {
+    var id: UIBackgroundTaskIdentifier = .invalid
+}
 
 struct TweaksView: View {
     @AppStorage("logsdisplaymode") private var selectedlogsdisplaymode: logsdisplaymode = .toolbar
     @ObservedObject var mgr: laramgr
+    @State private var uatLive: String = ""
+    @State private var uatTimer: Timer? = nil
     
     var body: some View {
         NavigationStack {
@@ -65,13 +74,34 @@ struct TweaksView: View {
                     }
                     .disabled(!mgr.sbxready)
                     Button("UAT stress test") {
-                        // off the main thread so the app stays usable; one short line to the screen
+                        // The run goes off the main thread. The screen polls uat_progress() once a
+                        // second, so it shows the start line and then each thread's numbers.
+                        uatLive = "starting..."
+                        startUatLive()
+                        UIApplication.shared.isIdleTimerDisabled = true
+                        let task = UatBackgroundTask()
+                        task.id = UIApplication.shared.beginBackgroundTask(withName: "lara-uat") {
+                            globallogger.log("(uat) background time ran out; iOS will suspend the app")
+                        }
+                        globallogger.log("(uat) background time requested, remaining \(UIApplication.shared.backgroundTimeRemaining)")
                         DispatchQueue.global(qos: .userInitiated).async {
                             let rc = uat_stress_test(180)
                             DispatchQueue.main.async {
+                                uatLive = String(cString: uat_progress())
                                 globallogger.log("(uat) status \(rc): \(String(cString: uat_last_summary()))")
+                                if task.id != .invalid {
+                                    UIApplication.shared.endBackgroundTask(task.id)
+                                    task.id = .invalid
+                                }
+                                UIApplication.shared.isIdleTimerDisabled = false
+                                stopUatLive()
                             }
                         }
+                    }
+                    if !uatLive.isEmpty {
+                        Text(uatLive)
+                            .font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled)
                     }
                     Button("UAT dump") {
                         DispatchQueue.global(qos: .userInitiated).async {
@@ -105,5 +135,18 @@ struct TweaksView: View {
                 }
             }
         }
+    }
+
+    private func startUatLive() {
+        uatTimer?.invalidate()
+        uatTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+            let text = String(cString: uat_progress())
+            if !text.isEmpty { uatLive = text }
+        }
+    }
+
+    private func stopUatLive() {
+        uatTimer?.invalidate()
+        uatTimer = nil
     }
 }

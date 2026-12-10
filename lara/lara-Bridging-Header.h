@@ -75,3 +75,11 @@ int uat_stress_test(int seconds);
 int uat_dump(void);
 const char *uat_last_result(void);
 const char *uat_last_summary(void);
+
+/* UAT stress test, v12: live text for the screen and the run state */
+int uat_stress_test(int seconds);
+int uat_dump(void);
+const char *uat_last_result(void);
+const char *uat_last_summary(void);
+const char *uat_progress(void);
+int uat_is_running(void);
