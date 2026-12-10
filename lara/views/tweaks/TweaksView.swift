@@ -85,7 +85,7 @@ struct TweaksView: View {
                         }
                         globallogger.log("(uat) background time requested, remaining \(UIApplication.shared.backgroundTimeRemaining)")
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let rc = gpu_uat_probe(12)
+                            let rc = gpu_uat_probe(30)
                             DispatchQueue.main.async {
                                 uatLive = String(cString: gpu_uat_progress())
                                 globallogger.log("(gpu) status \(rc): \(String(cString: gpu_uat_last_summary()))")

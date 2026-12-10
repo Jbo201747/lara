@@ -55,6 +55,52 @@ ldid -SConfig/lara.entitlements "$HELPER_OUT"
 
 plutil -replace UIFileSharingEnabled -bool YES "$PWD/build/Payload/lara.app/Info.plist"
 
+# GPU/UAT appex: a separate task for the task-death race.  The host app stays
+# in the foreground; the extension submits the kernel and is torn down by the
+# system when its request completes.
+APPEX_DIR="$PWD/build/Payload/lara.app/PlugIns/LaraGPUHelper.appex"
+mkdir -p "$APPEX_DIR"
+xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -fobjc-arc -fmodules \
+  -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
+  -framework Foundation -framework Metal -framework UIKit \
+  -Wl,-e,_NSExtensionMain \
+  -o "$APPEX_DIR/LaraGPUHelper" "$PWD/scripts/gpuappex.m"
+if [ ! -x "$APPEX_DIR/LaraGPUHelper" ]; then
+  echo "ERROR: GPU appex was not built" >&2
+  exit 1
+fi
+if ! LC_ALL=C grep -aqF "lara-appex: submitted" "$APPEX_DIR/LaraGPUHelper"; then
+  echo "ERROR: appex binary is missing its submit path" >&2
+  exit 1
+fi
+cat > "$APPEX_DIR/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleDisplayName</key><string>LARA GPU</string>
+  <key>CFBundleExecutable</key><string>LaraGPUHelper</string>
+  <key>CFBundleIdentifier</key><string>com.roooot.lara.gpuhelper</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>LaraGPUHelper</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>0.2</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>
+    <key>NSExtensionPrincipalClass</key><string>LaraGPUViewController</string>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>NSExtensionActivationRule</key><string>TRUEPREDICATE</string>
+    </dict>
+  </dict>
+</dict>
+</plist>
+PLIST
+ldid -SConfig/lara.entitlements "$APPEX_DIR/LaraGPUHelper"
+
 if ! command -v ldid >/dev/null 2>&1; then
   echo "ERROR: ldid not installed. Install with: brew install ldid" >&2
   exit 1
