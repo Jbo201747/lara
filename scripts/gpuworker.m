@@ -37,6 +37,7 @@ int main(int argc, char **argv)
 {
     @autoreleasepool {
         int fd = -1;
+        const char *ready = NULL;
         id<MTLDevice> dev;
         NSError *err = nil;
         id<MTLLibrary> lib;
@@ -52,6 +53,7 @@ int main(int argc, char **argv)
         for (int i = 1; i < argc; i++) {
             int v = -1;
             if (sscanf(argv[i], "--fd=%d", &v) == 1) fd = v;
+            if (strncmp(argv[i], "--ready=", 8) == 0) ready = argv[i] + 8;
         }
 
         dev = MTLCreateSystemDefaultDevice();
@@ -86,6 +88,13 @@ int main(int argc, char **argv)
         [enc endEncoding];
         [cb commit];
 
+        if (ready) {
+            FILE *f = fopen(ready, "w");
+            if (f) {
+                fputs("R\n", f);
+                fclose(f);
+            }
+        }
         if (fd >= 0) {
             char c = 'R';
             write(fd, &c, 1);
