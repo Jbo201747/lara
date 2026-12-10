@@ -73,7 +73,7 @@ struct TweaksView: View {
                         globallogger.log("(route1) status \(rc): \(String(cString: route1_last_result()))")
                     }
                     .disabled(!mgr.sbxready)
-                    Button("UAT stress test") {
+                    Button("GPU/UAT probe (AGX)") {
                         // The run goes off the main thread. The screen polls uat_progress() once a
                         // second, so it shows the start line and then each thread's numbers.
                         uatLive = "starting..."
@@ -85,10 +85,10 @@ struct TweaksView: View {
                         }
                         globallogger.log("(uat) background time requested, remaining \(UIApplication.shared.backgroundTimeRemaining)")
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let rc = uat_stress_test(180)
+                            let rc = gpu_uat_probe(120)
                             DispatchQueue.main.async {
-                                uatLive = String(cString: uat_progress())
-                                globallogger.log("(uat) status \(rc): \(String(cString: uat_last_summary()))")
+                                uatLive = String(cString: gpu_uat_progress())
+                                globallogger.log("(gpu) status \(rc): \(String(cString: gpu_uat_last_summary()))")
                                 if task.id != .invalid {
                                     UIApplication.shared.endBackgroundTask(task.id)
                                     task.id = .invalid
@@ -140,7 +140,7 @@ struct TweaksView: View {
     private func startUatLive() {
         uatTimer?.invalidate()
         uatTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
-            let text = String(cString: uat_progress())
+            let text = String(cString: gpu_uat_progress())
             if !text.isEmpty { uatLive = text }
         }
     }

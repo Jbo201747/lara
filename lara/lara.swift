@@ -27,6 +27,15 @@ struct lara: App {
     @State private var selectedtab: taboptions = .applying
     
     init() {
+        // GPU/UAT probe v13 child mode: the parent spawns this same executable
+        // with --gpu-fd=N, the child submits a long GPU kernel and reports on
+        // fd N.  It never builds the UI.
+        if let a = CommandLine.arguments.first(where: { $0.hasPrefix("--gpu-fd=") }) {
+            let fd = Int32(String(a.dropFirst("--gpu-fd=".count))) ?? -1
+            gpu_uat_worker_main(fd)
+            exit(0)
+        }
+
         #if DEBUG
         weonadebugbuild_pjbweouttahereexclamationmark = true
         #endif

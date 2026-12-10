@@ -51,6 +51,9 @@ need=(
   "UAT stress test"
   "UAT dump"
   "Code-sign test (Route 1)"
+  "GPU/UAT probe v13"
+  "control fill: rc="
+  "HIT round="
 )
 for s in "${need[@]}"; do
   if ! LC_ALL=C grep -aqF "$s" "$BIN"; then

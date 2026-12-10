@@ -83,3 +83,10 @@ const char *uat_last_result(void);
 const char *uat_last_summary(void);
 const char *uat_progress(void);
 int uat_is_running(void);
+
+/* GPU/UAT probe v13: AGX + Metal + UAT context task-death race */
+int gpu_uat_probe(int seconds);
+int gpu_uat_worker_main(int fd);
+const char *gpu_uat_progress(void);
+const char *gpu_uat_last_summary(void);
+int gpu_uat_is_running(void);
