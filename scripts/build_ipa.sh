@@ -18,7 +18,7 @@ xcodebuild \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGN_ENTITLEMENTS="Config/lara.entitlements" \
-  OTHER_LDFLAGS='$(inherited) -framework Metal -framework IOSurface' \
+  OTHER_LDFLAGS='$(inherited) -framework Metal' \
   archive \
   -archivePath "$PWD/build/lara.xcarchive" > "$PWD/build/xcodebuild.log" 2>&1
 XCODE_RC=$?
@@ -62,7 +62,7 @@ APPEX_DIR="$PWD/build/Payload/lara.app/PlugIns/LaraGPUHelper.appex"
 mkdir -p "$APPEX_DIR"
 xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -fobjc-arc -fmodules \
   -isysroot "$(xcrun --sdk iphoneos --show-sdk-path)" \
-  -framework Foundation -framework Metal -framework UIKit -framework IOSurface \
+  -framework Foundation -framework Metal -framework UIKit \
   -Wl,-e,_NSExtensionMain \
   -o "$APPEX_DIR/LaraGPUHelper" "$PWD/scripts/gpuappex.m"
 if [ ! -x "$APPEX_DIR/LaraGPUHelper" ]; then

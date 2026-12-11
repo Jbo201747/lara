@@ -12,8 +12,8 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <UIKit/UIKit.h>
-#import <IOSurface/IOSurface.h>
 #include <unistd.h>
+#include <dlfcn.h>
 #include <string.h>
 
 #define APPEX_MARKER  0x4750554154313301ULL   /* "GPUAT13" */
@@ -101,6 +101,34 @@ static int appex_submit(id<MTLDevice> dev, void *base, size_t len)
     return 0;
 }
 
+
+/* IOSurface is private on iOS: no public header in the SDK, so bind it at
+   run time.  The property keys are the framework's own CFString constants,
+   which are content-equal to these. */
+typedef uint32_t IOSurfaceID;
+typedef struct __IOSurface *IOSurfaceRef;
+
+static IOSurfaceRef (*g_surf_create)(CFDictionaryRef);
+static IOSurfaceID  (*g_surf_id)(IOSurfaceRef);
+static void        *(*g_surf_base)(IOSurfaceRef);
+static int32_t     (*g_surf_lock)(IOSurfaceRef, uint32_t, uint32_t *);
+static int32_t     (*g_surf_unlock)(IOSurfaceRef, uint32_t, uint32_t *);
+static IOSurfaceRef (*g_surf_lookup)(IOSurfaceID);
+
+static int surf_load(void)
+{
+    void *h = dlopen("/System/Library/Frameworks/IOSurface.framework/IOSurface", RTLD_NOW);
+    if (!h) h = dlopen("/System/Library/PrivateFrameworks/IOSurface.framework/IOSurface", RTLD_NOW);
+    if (!h) return 0;
+    g_surf_create = dlsym(h, "IOSurfaceCreate");
+    g_surf_id     = dlsym(h, "IOSurfaceGetID");
+    g_surf_base   = dlsym(h, "IOSurfaceGetBaseAddress");
+    g_surf_lock   = dlsym(h, "IOSurfaceLock");
+    g_surf_unlock = dlsym(h, "IOSurfaceUnlock");
+    g_surf_lookup = dlsym(h, "IOSurfaceLookup");
+    return g_surf_create && g_surf_id && g_surf_base && g_surf_lock && g_surf_unlock && g_surf_lookup;
+}
+
 @interface LaraGPUViewController : UIViewController <NSExtensionRequestHandling>
 @end
 
@@ -155,18 +183,21 @@ static int appex_submit(id<MTLDevice> dev, void *base, size_t len)
             return;
         }
 
-        surf = IOSurfaceLookup(sid);
+        if (!g_surf_create) {
+            if (!surf_load()) { appex_post(APPEX_NOMAP); [self finish:context code:8]; return; }
+        }
+        surf = g_surf_lookup(sid);
         if (!surf) {
             appex_post(APPEX_NOMAP);
             [self finish:context code:4];
             return;
         }
-        if (IOSurfaceLock(surf, 0, NULL) != kIOReturnSuccess) {
+        if (g_surf_lock(surf, 0, NULL) != 0) {
             appex_post(APPEX_NOMAP);
             [self finish:context code:5];
             return;
         }
-        base = IOSurfaceGetBaseAddress(surf);
+        base = g_surf_base(surf);
         dev = MTLCreateSystemDefaultDevice();
         if (!base || !dev) {
             appex_post(APPEX_NOMAP);
