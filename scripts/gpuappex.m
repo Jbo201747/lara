@@ -25,6 +25,11 @@
 #define APPEX_SHARE    "com.roooot.lara.gpu.appex.share"
 #define APPEX_SUBMIT   "com.roooot.lara.gpu.appex.submit"
 #define APPEX_NOMAP    "com.roooot.lara.gpu.appex.nomap"
+#define APPEX_NOLOOKUP "com.roooot.lara.gpu.appex.nomap.lookup"
+#define APPEX_NOLOCK   "com.roooot.lara.gpu.appex.nomap.lock"
+#define APPEX_NOBASE   "com.roooot.lara.gpu.appex.nomap.base"
+#define APPEX_NODEV    "com.roooot.lara.gpu.appex.nomap.device"
+#define APPEX_NOSUBMIT "com.roooot.lara.gpu.appex.nosubmit"
 #define APPEX_NOTEXT   "com.roooot.lara.gpu.appex.notext"
 
 static void appex_post(const char *name)
@@ -188,26 +193,36 @@ static int surf_load(void)
         }
         surf = g_surf_lookup(sid);
         if (!surf) {
-            appex_post(APPEX_NOMAP);
+            NSLog(@"lara-appex: lookup %u failed", sid);
+            appex_post(APPEX_NOLOOKUP);
             [self finish:context code:4];
             return;
         }
         if (g_surf_lock(surf, 0, NULL) != 0) {
-            appex_post(APPEX_NOMAP);
+            NSLog(@"lara-appex: lock %u failed", sid);
+            appex_post(APPEX_NOLOCK);
             [self finish:context code:5];
             return;
         }
         base = g_surf_base(surf);
-        dev = MTLCreateSystemDefaultDevice();
-        if (!base || !dev) {
-            appex_post(APPEX_NOMAP);
+        if (!base) {
+            NSLog(@"lara-appex: no base address for %u", sid);
+            appex_post(APPEX_NOBASE);
             [self finish:context code:6];
+            return;
+        }
+        dev = MTLCreateSystemDefaultDevice();
+        if (!dev) {
+            NSLog(@"lara-appex: no Metal device");
+            appex_post(APPEX_NODEV);
+            [self finish:context code:7];
             return;
         }
 
         appex_post(APPEX_SHARE);
         rc = appex_submit(dev, base, APPEX_BYTES);
         if (rc == 0) appex_post(APPEX_SUBMIT);
+        else appex_post(APPEX_NOSUBMIT);
         /* Do not unlock: the task is about to disappear with the flush in
            flight, which is the whole point. */
         [self finish:context code:(rc == 0 ? 0 : 7)];
