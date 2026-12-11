@@ -51,10 +51,12 @@ static void appex_log(const char *fmt, ...)
             "                      constant uint &iters [[buffer(2)]],\n"
             "                      uint i [[thread_position_in_grid]]) {\n"
             "  ulong x = (ulong)i + 1u;\n"
-            "  for (uint k = 0; k < iters; k++) {\n"
-            "    x = x * 6364136223846793005UL + 1442695040888963407UL;\n"
+            "  for (int phase = 0; phase < 2; phase++) {\n"
+            "    for (uint k = 0; k < iters; k++) {\n"
+            "      x = x * 6364136223846793005UL + 1442695040888963407UL;\n"
+            "    }\n"
+            "    out[i] = v;\n"
             "  }\n"
-            "  if (i == 0) { out[0] = v; }\n"
             "}\n";
 }
 
