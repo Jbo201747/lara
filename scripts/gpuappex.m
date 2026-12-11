@@ -18,7 +18,31 @@
 #define APPEX_THREADS (1u << 20)
 #define APPEX_ITERS   200000u
 
-static NSString *appex_source(void)
+#define APPEX_START   "com.roooot.lara.gpu.appex.start"
+#define APPEX_SUBMIT  "com.roooot.lara.gpu.appex.submit"
+
+/* Darwin notifications need no entitlement and cross the sandbox, so the host
+   can tell whether this process actually ran and when it submitted. */
+static void appex_post(const char *name)
+{
+    NSString *n = [NSString stringWithUTF8String:name];
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         (__bridge CFStringRef)n, NULL, NULL, true);
+}
+
+/* Best effort: the extension may not be allowed to write here. */
+static void appex_log(const char *fmt, ...)
+{
+    va_list ap;
+    FILE *f = fopen("/var/mobile/Media/lara_appex.log", "a");
+    if (!f) return;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fflush(f);
+    fclose(f);
+}static NSString *appex_source(void)
 {
     return @"#include <metal_stdlib>\n"
             "using namespace metal;\n"
@@ -102,7 +126,18 @@ static int appex_submit(void)
 
 - (void)beginRequestWithExtensionContext:(NSExtensionContext *)context
 {
-    int rc = appex_submit();
+    int rc;
+
+    appex_log("start pid=%d", getpid());
+    appex_post(APPEX_START);
+
+    rc = appex_submit();
+    if (rc == 0) {
+        appex_log("submitted");
+        appex_post(APPEX_SUBMIT);
+    } else {
+        appex_log("submit failed rc=%d", rc);
+    }
 
     /* Let the command buffer reach the GPU before this task goes away. */
     usleep(150000);
